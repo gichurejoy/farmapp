@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Expense{% endblock %}
+{% block page_title %}Edit Expense{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl bg-white rounded-xl border border-slate-200 p-6">
+  <form method="post" enctype="multipart/form-data" class="space-y-4">
+    {% csrf_token %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {% for field in form %}
+      <div class="{% if field.name == 'notes' or field.name == 'description' %}sm:col-span-2{% endif %}">
+        {% if field.field.widget.input_type == 'checkbox' %}
+        <label class="inline-flex items-center gap-2 text-sm text-slate-700 pt-2">
+          {{ field }} <span>{{ field.label }}</span>
+        </label>
+        {% else %}
+        <label class="block text-xs font-medium text-slate-600 mb-1">{{ field.label }}</label>
+        {{ field }}
+        {% endif %}
+        {% if field.errors %}<p class="text-xs text-red-600 mt-1">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="flex items-center justify-end gap-3 pt-2">
+      <a href="{% url 'expense_list' %}" class="text-sm text-slate-600 hover:underline">Cancel</a>
+      <button type="submit" class="bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium px-5 py-2 rounded-lg">Save Changes</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Payments{% endblock %}
+{% block page_title %}Payments &amp; Overdue Balances{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 tabular-nums">
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500 uppercase">You owe suppliers</div>
+    <div class="text-2xl font-bold text-amber-700 mt-1">KES {{ you_owe_total|floatformat:2|intcomma }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500 uppercase">EAML owes you</div>
+    <div class="text-2xl font-bold text-amber-700 mt-1">KES {{ eaml_owes_total|floatformat:2|intcomma }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500 uppercase">Overdue items</div>
+    <div class="text-2xl font-bold text-red-600 mt-1">{{ overdue_count }}</div>
+  </div>
+</div>
+
+<!-- You owe suppliers -->
+<div class="bg-white rounded-xl border border-slate-200 overflow-hidden mb-6">
+  <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+    <h2 class="font-semibold text-sm text-slate-900">You owe suppliers</h2>
+    <a href="{% url 'expense_list' %}?status=UNPAID" class="text-xs text-farm-700 hover:underline">View in Expenses &rarr;</a>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+        <tr>
+          <th class="py-2.5 px-4">Date</th>
+          <th class="py-2.5 px-4">Supplier</th>
+          <th class="py-2.5 px-4">Item</th>
+          <th class="py-2.5 px-4 text-right">Amount</th>
+          <th class="py-2.5 px-4 text-right">Paid</th>
+          <th class="py-2.5 px-4 text-right">Balance</th>
+          <th class="py-2.5 px-4">Status</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 tabular-nums">
+        {% for e in supplier_expenses %}
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-4 text-slate-600">{{ e.date|date:"d/m/Y" }}</td>
+          <td class="py-2.5 px-4 text-slate-800">{{ e.supplier|default:"—" }}</td>
+          <td class="py-2.5 px-4 font-medium text-slate-900">
+            {% if not is_viewer %}<a href="{% url 'expense_edit' e.pk %}" class="hover:underline">{% endif %}{{ e.description }}{% if not is_viewer %}</a>{% endif %}
+          </td>
+          <td class="py-2.5 px-4 text-right">{{ e.total_amount|floatformat:2|intcomma }}</td>
+          <td class="py-2.5 px-4 text-right">{{ e.amount_paid|floatformat:2|intcomma }}</td>
+          <td class="py-2.5 px-4 text-right font-semibold text-amber-700">{{ e.balance_due|floatformat:2|intcomma }}</td>
+          <td class="py-2.5 px-4">
+            <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium {% if e.payment_status == 'PARTIAL' %}bg-amber-100 text-amber-800{% else %}bg-red-100 text-red-800{% endif %}">
+              {{ e.get_payment_status_display }}
+            </span>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="py-6 text-center text-slate-400">All supplier expenses are paid!</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- EAML owes you -->
+<div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+  <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+    <h2 class="font-semibold text-sm text-slate-900">EAML owes you</h2>
+    <span class="text-xs text-slate-500">Overdue after {{ overdue_days }} days (configurable in Settings)</span>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+        <tr>
+          <th class="py-2.5 px-4">Delivered</th>
+          <th class="py-2.5 px-4">Receipt</th>
+          <th class="py-2.5 px-4 text-right">Gross</th>
+          <th class="py-2.5 px-4 text-right">Paid</th>
+          <th class="py-2.5 px-4 text-right">Balance</th>
+          <th class="py-2.5 px-4 text-right">Days waiting</th>
+          <th class="py-2.5 px-4">Status</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 tabular-nums">
+        {% for row in pending_deliveries %}
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-4 text-slate-600">{{ row.delivery.delivery_date|date:"d/m/Y" }}</td>
+          <td class="py-2.5 px-4 font-medium text-slate-900">
+            <a href="{% url 'delivery_payments' row.delivery.pk %}" class="text-farm-700 hover:underline">
+              {{ row.delivery.reference_number|default:"Delivery" }}
+            </a>
+          </td>
+          <td class="py-2.5 px-4 text-right">{{ row.delivery.gross_sales_amount|floatformat:2|intcomma }}</td>
+          <td class="py-2.5 px-4 text-right">{{ row.delivery.amount_paid|floatformat:2|intcomma }}</td>
+          <td class="py-2.5 px-4 text-right font-semibold text-amber-700">{{ row.delivery.outstanding_balance|floatformat:2|intcomma }}</td>
+          <td class="py-2.5 px-4 text-right text-slate-700">{{ row.days_waiting }}</td>
+          <td class="py-2.5 px-4">
+            {% if row.is_overdue %}
+            <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700">Overdue</span>
+            {% else %}
+            <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">Pending</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="py-6 text-center text-slate-400">No outstanding EAML balances.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

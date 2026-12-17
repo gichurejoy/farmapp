@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Mau Narok Farm{% endblock %} | Barley Farm Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            farm: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              200: '#bbf7d0',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              800: '#166534',
+              900: '#14532d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    [x-cloak] { display: none !important; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <div class="flex flex-1 min-h-screen">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden md:flex md:w-64 md:flex-col bg-farm-900 text-white shrink-0">
+      <div class="p-5 border-b border-farm-800">
+        <a href="{% url 'dashboard' %}" class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg bg-farm-500 flex items-center justify-center font-bold text-white text-lg">M</div>
+          <div>
+            <div class="font-semibold text-base leading-tight">Mau Narok Farm</div>
+            <div class="text-xs text-farm-200">Barley Management</div>
+          </div>
+        </a>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1 text-sm">
+        <a href="{% url 'dashboard' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg {% if request.resolver_match.url_name == 'dashboard' %}bg-farm-700 text-white font-medium{% else %}text-farm-100 hover:bg-farm-800{% endif %}">
+          <span>Dashboard</span>
+        </a>
+        <a href="{% url 'expense_list' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg {% if 'expense' in request.resolver_match.url_name %}bg-farm-700 text-white font-medium{% else %}text-farm-100 hover:bg-farm-800{% endif %}">
+          <span>Expenses</span>
+        </a>
+        <a href="{% url 'inputs_list' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg {% if 'input' in request.resolver_match.url_name %}bg-farm-700 text-white font-medium{% else %}text-farm-100 hover:bg-farm-800{% endif %}">
+          <span>Inputs Inventory</span>
+        </a>
+        <a href="{% url 'activity_list' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg {% if request.resolver_match.url_name == 'activity_list' or request.resolver_match.url_name == 'activity_edit' %}bg-farm-700 text-white font-medium{% else %}text-farm-100 hover:bg-farm-800{% endif %}">
+          <span>Farm Activities</span>
+        </a>
+        <a href="{% url 'activity_calendar' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg {% if request.resolver_match.url_name == 'activity_calendar' %}bg-farm-700 text-white font-medium{% else %}text-farm-100 hover:bg-farm-800{% endif %}">
+          <span>Calendar</span>
+        </a>
+        <a href="{% url 'harvest_list' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg {% if 'harvest' in request.resolver_match.url_name %}bg-farm-700 text-white font-medium{% else %}text-farm-100 hover:bg-farm-800{% endif %}">
+          <span>Harvest Tracking</span>
+        </a>
+        <a href="{% url 'delivery_list' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg {% if 'deliver' in request.resolver_match.url_name %}bg-farm-700 text-white font-medium{% else %}text-farm-100 hover:bg-farm-800{% endif %}">
+          <span>EAML Deliveries</span>
+        </a>
+        <a href="{% url 'payments_overview' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg {% if request.resolver_match.url_name == 'payments_overview' %}bg-farm-700 text-white font-medium{% else %}text-farm-100 hover:bg-farm-800{% endif %}">
+          <span>Payments</span>
+        </a>
+        <a href="{% url 'reports' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg {% if 'report' in request.resolver_match.url_name %}bg-farm-700 text-white font-medium{% else %}text-farm-100 hover:bg-farm-800{% endif %}">
+          <span>Financial Reports</span>
+        </a>
+        <a href="{% url 'settings_page' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg {% if 'setting' in request.resolver_match.url_name %}bg-farm-700 text-white font-medium{% else %}text-farm-100 hover:bg-farm-800{% endif %}">
+          <span>Settings</span>
+        </a>
+      </nav>
+
+      <div class="p-4 border-t border-farm-800 text-xs text-farm-200 flex items-center justify-between">
+        <span>Signed in: <strong class="text-white">{{ request.user.username }}</strong>{% if is_viewer %} <span class="text-farm-300">(View Only)</span>{% endif %}</span>
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button type="submit" class="text-farm-200 hover:text-white underline">Log out</button>
+        </form>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col min-w-0 pb-20 md:pb-6">
+      <!-- Top Bar -->
+      <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="md:hidden inline-flex w-8 h-8 rounded-lg bg-farm-700 text-white items-center justify-center font-bold">M</span>
+            <div>
+              <h1 class="text-lg font-semibold text-slate-900">{% block page_title %}Dashboard{% endblock %}</h1>
+              {% if active_season %}
+              <p class="text-xs text-slate-500">{{ active_season.farm.name }} &middot; {{ active_season.crop.name }} &middot; {{ active_season.target_buyer }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            {% if all_seasons %}
+            <form method="post" action="{% url 'switch_season' %}" class="flex items-center gap-2">
+              {% csrf_token %}
+              <label for="season-select" class="text-xs text-slate-500 hidden sm:inline">Season:</label>
+              <select id="season-select" name="season_id" onchange="this.form.submit()" class="text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-farm-600">
+                {% for s in all_seasons %}
+                <option value="{{ s.id }}" {% if active_season and s.id == active_season.id %}selected{% endif %}>{{ s.name }} ({{ s.crop.name }})</option>
+                {% endfor %}
+              </select>
+            </form>
+            {% endif %}
+            <form method="post" action="{% url 'logout' %}" class="md:hidden">
+              {% csrf_token %}
+              <button type="submit" class="text-xs text-slate-600 border border-slate-300 rounded-lg px-2.5 py-1.5">Log out</button>
+            </form>
+          </div>
+        </div>
+      </header>
+
+      <!-- Flash Messages -->
+      {% if messages %}
+      <div class="max-w-7xl mx-auto w-full px-4 sm:px-6 pt-4 space-y-2">
+        {% for message in messages %}
+        <div class="px-4 py-3 rounded-lg border text-sm {% if message.tags == 'error' %}bg-red-50 border-red-200 text-red-800{% elif message.tags == 'warning' %}bg-amber-50 border-amber-200 text-amber-800{% else %}bg-farm-50 border-farm-200 text-farm-900{% endif %}">
+          {{ message }}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 py-5 flex-1">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 grid grid-cols-5 text-[11px] text-center">
+    <a href="{% url 'dashboard' %}" class="py-2 {% if request.resolver_match.url_name == 'dashboard' %}text-farm-700 font-semibold{% else %}text-slate-600{% endif %}">Home</a>
+    <a href="{% url 'expense_list' %}" class="py-2 {% if 'expense' in request.resolver_match.url_name %}text-farm-700 font-semibold{% else %}text-slate-600{% endif %}">Expenses</a>
+    <a href="{% url 'inputs_list' %}" class="py-2 {% if 'input' in request.resolver_match.url_name %}text-farm-700 font-semibold{% else %}text-slate-600{% endif %}">Inputs</a>
+    <a href="{% url 'harvest_list' %}" class="py-2 {% if 'harvest' in request.resolver_match.url_name %}text-farm-700 font-semibold{% else %}text-slate-600{% endif %}">Harvest</a>
+    <a href="{% url 'reports' %}" class="py-2 {% if 'report' in request.resolver_match.url_name %}text-farm-700 font-semibold{% else %}text-slate-600{% endif %}">Reports</a>
+  </nav>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

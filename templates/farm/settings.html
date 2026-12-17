@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block title %}Settings{% endblock %}
+{% block page_title %}Farm, Acres, Seasons &amp; Crops{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <!-- Farm Details -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h2 class="font-semibold text-slate-900 mb-3">Farm Details</h2>
+    <form method="post" class="space-y-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update_farm">
+      {% for field in farm_form %}
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">{{ field.label }}</label>
+        {{ field }}
+      </div>
+      {% endfor %}
+      <button type="submit" class="bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium px-4 py-2 rounded-lg">Update Farm</button>
+    </form>
+  </div>
+
+  <!-- Add Acre / Field -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h2 class="font-semibold text-slate-900 mb-3">Acres / Fields ({{ fields.count }})</h2>
+    <div class="flex flex-wrap gap-2 mb-4">
+      {% for f in fields %}
+      <span class="px-2.5 py-1 rounded-lg text-xs font-medium {% if f.is_active %}bg-farm-50 text-farm-800 border border-farm-200{% else %}bg-slate-100 text-slate-500{% endif %}">
+        {{ f.name }} ({{ f.size_acres }} ac)
+      </span>
+      {% endfor %}
+    </div>
+    <form method="post" class="space-y-3 border-t border-slate-200 pt-4">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_field">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {% for field in field_form %}
+        <div>
+          {% if field.field.widget.input_type == 'checkbox' %}
+          <label class="inline-flex items-center gap-2 text-sm text-slate-700 pt-5">{{ field }} {{ field.label }}</label>
+          {% else %}
+          <label class="block text-xs font-medium text-slate-600 mb-1">{{ field.label }}</label>
+          {{ field }}
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <button type="submit" class="bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium px-4 py-2 rounded-lg">+ Add Acre / Field</button>
+    </form>
+  </div>
+
+  <!-- Add Season -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h2 class="font-semibold text-slate-900 mb-3">Add Farming Season</h2>
+    <form method="post" class="space-y-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_season">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {% for field in season_form %}
+        <div>
+          {% if field.field.widget.input_type == 'checkbox' %}
+          <label class="inline-flex items-center gap-2 text-sm text-slate-700 pt-5">{{ field }} {{ field.label }}</label>
+          {% else %}
+          <label class="block text-xs font-medium text-slate-600 mb-1">{{ field.label }}</label>
+          {{ field }}
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <button type="submit" class="bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium px-4 py-2 rounded-lg">+ Add Season</button>
+    </form>
+  </div>
+
+  <!-- Add Crop -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h2 class="font-semibold text-slate-900 mb-3">Crops ({{ crops.count }})</h2>
+    <div class="flex flex-wrap gap-2 mb-4">
+      {% for c in crops %}
+      <span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700">{{ c.name }} ({{ c.default_bag_size_kg }} kg/bag)</span>
+      {% endfor %}
+    </div>
+    <form method="post" class="space-y-3 border-t border-slate-200 pt-4">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_crop">
+      {% for field in crop_form %}
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">{{ field.label }}</label>
+        {{ field }}
+      </div>
+      {% endfor %}
+      <button type="submit" class="bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium px-4 py-2 rounded-lg">+ Add Crop</button>
+    </form>
+  </div>
+</div>
+
+<!-- Backups Section (Download, Restore, History) -->
+<div class="mt-6 bg-white rounded-xl border border-slate-200 p-6" id="backups">
+  <h2 class="font-semibold text-slate-900 text-base mb-4">Backups &amp; Restore ({{ season.name }})</h2>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+    <div class="border border-slate-200 rounded-xl p-5">
+      <h3 class="font-semibold text-sm text-slate-900 mb-1">Download all data</h3>
+      <p class="text-xs text-slate-600 mb-4">One Excel file with sheets for summary, expenses, inputs, activities, harvests, and EAML deliveries.</p>
+      <a href="{% url 'export_xlsx' %}" class="inline-flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium px-4 py-2 rounded-lg">
+        Download Excel (.xlsx)
+      </a>
+    </div>
+
+    <div class="border border-slate-200 rounded-xl p-5">
+      <h3 class="font-semibold text-sm text-slate-900 mb-2">Restore from file</h3>
+      <div class="bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-lg p-3 mb-3">
+        Restoring replaces current records for <strong>{{ season.name }}</strong>. A safety backup entry is logged first.
+      </div>
+      <form method="post" enctype="multipart/form-data" class="space-y-3" onsubmit="return confirm('Restore from this Excel file? Current records for {{ season.name }} will be replaced.');">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="restore_xlsx">
+        <input type="file" name="backup_file" accept=".xlsx" required class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-slate-300 file:text-xs file:font-medium file:bg-slate-50 hover:file:bg-slate-100">
+        <button type="submit" class="bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium px-4 py-2 rounded-lg">Restore</button>
+      </form>
+    </div>
+  </div>
+
+  <h3 class="text-xs font-semibold text-slate-500 uppercase mb-2">Backup history</h3>
+  <div class="overflow-x-auto border border-slate-200 rounded-xl">
+    <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+        <tr>
+          <th class="py-2.5 px-4">Date</th>
+          <th class="py-2.5 px-4">Type</th>
+          <th class="py-2.5 px-4">File</th>
+          <th class="py-2.5 px-4">Status</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 tabular-nums">
+        {% for b in backup_logs %}
+        <tr>
+          <td class="py-2.5 px-4 text-slate-700">{{ b.created_at|date:"d/m/Y H:i" }}</td>
+          <td class="py-2.5 px-4 text-slate-800">{{ b.get_backup_type_display }}</td>
+          <td class="py-2.5 px-4 text-slate-600 text-xs">{{ b.filename|default:"—" }}</td>
+          <td class="py-2.5 px-4"><span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-farm-100 text-farm-800">{{ b.status }}</span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="py-6 text-center text-slate-400">No backups yet. Download an Excel copy above to create your first backup record.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-xs text-slate-500 mt-3">Reminder: download an Excel copy once a month and keep it somewhere safe.</p>
+</div>
+
+<!-- Users & Family Access -->
+<div class="mt-6 bg-white rounded-xl border border-slate-200 p-6" id="users">
+  <h2 class="font-semibold text-slate-900 text-base mb-4">Users &amp; Family Access</h2>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div>
+      <h3 class="text-xs font-semibold text-slate-500 uppercase mb-2">Current Users</h3>
+      <div class="border border-slate-200 rounded-xl overflow-hidden">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+            <tr><th class="py-2 px-3">Username</th><th class="py-2 px-3">Role</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {% for u in family_users %}
+            <tr>
+              <td class="py-2 px-3 font-medium text-slate-800">{{ u.user.username }}</td>
+              <td class="py-2 px-3">
+                <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium {% if u.is_viewer %}bg-slate-100 text-slate-700{% else %}bg-farm-100 text-farm-800{% endif %}">
+                  {% if u.is_viewer %}View Only{% else %}Full Access{% endif %}
+                </span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if not is_viewer %}
+    <div>
+      <h3 class="text-xs font-semibold text-slate-500 uppercase mb-2">Add Family Member</h3>
+      <form method="post" class="space-y-3 border border-slate-200 rounded-xl p-4">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_family_user">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Username</label>
+          <input type="text" name="username" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Password</label>
+          <input type="password" name="password" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Access Level</label>
+          <select name="role" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+            <option value="VIEWER">View Only (can view reports &amp; dashboards, cannot edit)</option>
+            <option value="EDITOR">Full Access (can add, edit, and delete)</option>
+          </select>
+        </div>
+        <button type="submit" class="bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium px-4 py-2 rounded-lg">+ Add User</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

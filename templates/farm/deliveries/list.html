@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}EAML Deliveries{% endblock %}
+{% block page_title %}EAML Deliveries &amp; Sales{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1">
+    <div class="bg-white border border-slate-200 rounded-xl p-3.5">
+      <div class="text-xs text-slate-500 uppercase">Delivered</div>
+      <div class="text-lg font-bold text-slate-900 tabular-nums">{{ summary.total_kg_delivered|floatformat:2|intcomma }} kg</div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-3.5">
+      <div class="text-xs text-slate-500 uppercase">Accepted</div>
+      <div class="text-lg font-bold text-farm-700 tabular-nums">{{ summary.total_kg_accepted|floatformat:2|intcomma }} kg</div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-3.5">
+      <div class="text-xs text-slate-500 uppercase">Gross Revenue</div>
+      <div class="text-lg font-bold text-slate-900 tabular-nums">KES {{ summary.total_revenue|floatformat:2|intcomma }}</div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-3.5">
+      <div class="text-xs text-slate-500 uppercase">Outstanding</div>
+      <div class="text-lg font-bold {% if summary.outstanding_payments > 0 %}text-amber-600{% else %}text-farm-700{% endif %} tabular-nums">KES {{ summary.outstanding_payments|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+  <a href="{% url 'delivery_add' %}" class="bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium px-4 py-2.5 rounded-lg shrink-0">+ Record Delivery</a>
+</div>
+
+<div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+        <tr>
+          <th class="py-3 px-4">Date &amp; Ref</th>
+          <th class="py-3 px-4">Harvest Batches / Acres</th>
+          <th class="py-3 px-4 text-right">Delivered</th>
+          <th class="py-3 px-4 text-right">Accepted</th>
+          <th class="py-3 px-4 text-right">Rejected</th>
+          <th class="py-3 px-4 text-right">Price/kg</th>
+          <th class="py-3 px-4 text-right">Gross (KES)</th>
+          <th class="py-3 px-4 text-right">Paid (KES)</th>
+          <th class="py-3 px-4 text-right">Balance</th>
+          <th class="py-3 px-4 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 tabular-nums">
+        {% for d in deliveries %}
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 whitespace-nowrap">
+            <div class="font-medium text-slate-900">{{ d.delivery_date|date:"d/m/Y" }}</div>
+            <div class="text-xs text-slate-500">{{ d.reference_number|default:"No Ref" }}</div>
+          </td>
+          <td class="py-3 px-4 text-xs text-slate-700">{{ d.batches_summary }}</td>
+          <td class="py-3 px-4 text-right">{{ d.total_kg_delivered|floatformat:2|intcomma }} kg</td>
+          <td class="py-3 px-4 text-right font-medium text-farm-700">{{ d.kg_accepted|floatformat:2|intcomma }} kg</td>
+          <td class="py-3 px-4 text-right {% if d.kg_rejected > 0 %}text-red-600{% else %}text-slate-500{% endif %}">
+            {{ d.kg_rejected|floatformat:2|intcomma }} kg
+            {% if d.rejection_reason %}<div class="text-[11px] text-slate-500">{{ d.rejection_reason }}</div>{% endif %}
+          </td>
+          <td class="py-3 px-4 text-right">{{ d.price_per_kg|floatformat:2|intcomma }}</td>
+          <td class="py-3 px-4 text-right font-semibold text-slate-900">{{ d.gross_sales_amount|floatformat:2|intcomma }}</td>
+          <td class="py-3 px-4 text-right text-farm-700">
+            <a href="{% url 'delivery_payments' d.pk %}" class="hover:underline font-medium">{{ d.amount_paid|floatformat:2|intcomma }}</a>
+            <div class="text-[11px] text-slate-500">{{ d.payments.count }} pmt(s)</div>
+          </td>
+          <td class="py-3 px-4 text-right font-semibold {% if d.outstanding_balance > 0 %}text-amber-600{% else %}text-slate-700{% endif %}">
+            {{ d.outstanding_balance|floatformat:2|intcomma }}
+          </td>
+          <td class="py-3 px-4 text-right whitespace-nowrap">
+            <a href="{% url 'delivery_payments' d.pk %}" class="text-farm-700 hover:underline mr-2">Payments</a>
+            <a href="{% url 'delivery_edit' d.pk %}" class="text-slate-700 hover:underline mr-2">Edit</a>
+            <form method="post" action="{% url 'delivery_delete' d.pk %}" class="inline" onsubmit="return confirm('Delete this delivery?');">
+              {% csrf_token %}
+              <button type="submit" class="text-red-600 hover:underline">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" class="py-8 text-center text-slate-400">No EAML deliveries recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

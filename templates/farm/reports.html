@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Reports{% endblock %}
+{% block page_title %}Reports &amp; Analysis{% endblock %}
+
+{% block content %}
+<!-- Top Filters & Export -->
+<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+  <form method="get" class="flex flex-wrap items-center gap-2 text-sm">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <input type="date" name="date_from" value="{{ filters.date_from }}" title="From date" class="rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
+    <span class="text-slate-400">to</span>
+    <input type="date" name="date_to" value="{{ filters.date_to }}" title="To date" class="rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
+    <select name="category" class="rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
+      <option value="">Category: all</option>
+      {% for c in categories %}
+      <option value="{{ c.id }}" {% if filters.category == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="field" class="rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
+      <option value="">Acre: all</option>
+      {% for f in fields %}
+      <option value="{{ f.id }}" {% if filters.field == f.id|stringformat:"s" %}selected{% endif %}>{{ f.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="bg-farm-700 text-white px-3.5 py-1.5 rounded-lg font-medium">Filter</button>
+    {% if filters.date_from or filters.date_to or filters.category or filters.field %}
+    <a href="{% url 'reports' %}?tab={{ tab }}" class="text-slate-600 underline text-xs ml-1">Reset</a>
+    {% endif %}
+  </form>
+
+  <div class="flex gap-2">
+    <a href="{% url 'export_csv' %}" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-sm font-medium px-3.5 py-2 rounded-lg">CSV</a>
+    <a href="{% url 'export_xlsx' %}" class="bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium px-4 py-2 rounded-lg">Excel (.xlsx)</a>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="border-b border-slate-200 mb-6 flex flex-wrap gap-1 text-sm">
+  <a href="?tab=expenses" class="px-4 py-2.5 border-b-2 {% if tab == 'expenses' %}border-farm-700 text-farm-800 font-semibold{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">Expenses</a>
+  <a href="?tab=harvest" class="px-4 py-2.5 border-b-2 {% if tab == 'harvest' %}border-farm-700 text-farm-800 font-semibold{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">Harvest</a>
+  <a href="?tab=sales" class="px-4 py-2.5 border-b-2 {% if tab == 'sales' %}border-farm-700 text-farm-800 font-semibold{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">Sales</a>
+  <a href="?tab=profitability" class="px-4 py-2.5 border-b-2 {% if tab == 'profitability' %}border-farm-700 text-farm-800 font-semibold{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">Profitability</a>
+  <a href="?tab=compare" class="px-4 py-2.5 border-b-2 {% if tab == 'compare' %}border-farm-700 text-farm-800 font-semibold{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">Compare seasons</a>
+  <a href="?tab=whatif" class="px-4 py-2.5 border-b-2 {% if tab == 'whatif' %}border-farm-700 text-farm-800 font-semibold{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">What-if price</a>
+</div>
+
+{% if tab == 'profitability' %}
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="text-xs text-slate-500 uppercase">Total expenditure</div>
+      <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">KES {{ summary.total_expenses|floatformat:2|intcomma }}</div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="text-xs text-slate-500 uppercase">Total revenue</div>
+      <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">KES {{ summary.total_revenue|floatformat:2|intcomma }}</div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="text-xs text-slate-500 uppercase">Actual profit</div>
+      <div class="text-2xl font-bold {% if summary.actual_profit >= 0 %}text-farm-700{% else %}text-red-600{% endif %} tabular-nums mt-1">KES {{ summary.actual_profit|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+
+  <!-- Expenditure by category with bars -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5 mb-6">
+    <h2 class="font-semibold text-sm text-slate-900 mb-4">Expenditure by category</h2>
+    <div class="space-y-3">
+      {% for cat in by_category %}
+      <div class="grid grid-cols-12 items-center gap-3 text-sm">
+        <div class="col-span-4 sm:col-span-3 text-slate-700 truncate">{{ cat.name }}</div>
+        <div class="col-span-5 sm:col-span-7 bg-slate-100 rounded-full h-4 overflow-hidden">
+          <div class="bg-farm-600 h-4 rounded-full" style="width: {{ cat.pct }}%"></div>
+        </div>
+        <div class="col-span-3 sm:col-span-2 text-right font-semibold text-slate-900 tabular-nums">{{ cat.total|floatformat:0|intcomma }}</div>
+      </div>
+      {% empty %}
+      <p class="text-sm text-slate-400">No expenses recorded in this filter.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Per-acre profitability -->
+  <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+        <tr>
+          <th class="py-3 px-4">Per acre</th>
+          <th class="py-3 px-4 text-right">Cost (KES)</th>
+          <th class="py-3 px-4 text-right">Revenue (KES)</th>
+          <th class="py-3 px-4 text-right">Profit (KES)</th>
+        </tr>
+      </thead>
+      <tbody class="tabular-nums">
+        <tr>
+          <td class="py-3 px-4 font-medium text-slate-900">Average across {{ summary.cultivated_area|floatformat:0 }} acres</td>
+          <td class="py-3 px-4 text-right">{{ summary.cost_per_acre|floatformat:0|intcomma }}</td>
+          <td class="py-3 px-4 text-right">{{ summary.revenue_per_acre|floatformat:0|intcomma }}</td>
+          <td class="py-3 px-4 text-right font-bold {% if summary.profit_per_acre >= 0 %}text-farm-700{% else %}text-red-600{% endif %}">{{ summary.profit_per_acre|floatformat:0|intcomma }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+{% elif tab == 'expenses' %}
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex justify-between text-sm font-semibold">
+        <span>By Category</span>
+        <span class="tabular-nums">Total: KES {{ filtered_expense_total|floatformat:2|intcomma }}</span>
+      </div>
+      <table class="w-full text-sm text-left">
+        <tbody class="divide-y divide-slate-100 tabular-nums">
+          {% for c in by_category %}
+          <tr><td class="py-2.5 px-4">{{ c.name }}</td><td class="py-2.5 px-4 text-right font-semibold">{{ c.total|floatformat:2|intcomma }}</td></tr>
+          {% empty %}<tr><td colspan="2" class="py-6 text-center text-slate-400">No expenses.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 text-sm font-semibold">By Acre / Whole Farm</div>
+      <table class="w-full text-sm text-left">
+        <tbody class="divide-y divide-slate-100 tabular-nums">
+          {% for f in by_field %}
+          <tr><td class="py-2.5 px-4">{{ f.field__name|default:"Whole Farm" }}</td><td class="py-2.5 px-4 text-right font-semibold">{{ f.total|floatformat:2|intcomma }}</td></tr>
+          {% empty %}<tr><td colspan="2" class="py-6 text-center text-slate-400">No expenses.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-200 text-sm font-semibold">Individual Expense Entries</div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+          <tr><th class="py-2.5 px-4">Date</th><th class="py-2.5 px-4">Description</th><th class="py-2.5 px-4">Category</th><th class="py-2.5 px-4">Acre</th><th class="py-2.5 px-4 text-right">Total (KES)</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 tabular-nums">
+          {% for e in expenses %}
+          <tr>
+            <td class="py-2.5 px-4 text-slate-600">{{ e.date|date:"d/m/Y" }}</td>
+            <td class="py-2.5 px-4 font-medium">{{ e.description }}</td>
+            <td class="py-2.5 px-4 text-slate-600">{{ e.category.name }}</td>
+            <td class="py-2.5 px-4 text-slate-600">{{ e.field.name|default:"Whole Farm" }}</td>
+            <td class="py-2.5 px-4 text-right font-semibold">{{ e.total_amount|floatformat:2|intcomma }}</td>
+          </tr>
+          {% empty %}<tr><td colspan="5" class="py-6 text-center text-slate-400">No expense entries.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% elif tab == 'harvest' %}
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="text-xs text-slate-500 uppercase">Total Bags (90 kg eq)</div>
+      <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">{{ summary.total_90kg_bags|floatformat:2|intcomma }}</div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="text-xs text-slate-500 uppercase">Total Kilograms</div>
+      <div class="text-2xl font-bold text-farm-700 tabular-nums mt-1">{{ summary.total_kg_harvested|floatformat:2|intcomma }} kg</div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="text-xs text-slate-500 uppercase">Average Yield / Acre</div>
+      <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">{{ summary.avg_yield_per_acre_kg|floatformat:2|intcomma }} kg</div>
+    </div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+        <tr><th class="py-3 px-4">Acre</th><th class="py-3 px-4 text-right">Entries</th><th class="py-3 px-4 text-right">90 kg Bags</th><th class="py-3 px-4 text-right">Total KG</th></tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 tabular-nums">
+        {% for row in summary.harvest_by_field %}
+        <tr>
+          <td class="py-2.5 px-4 font-medium">{{ row.field_name }}</td>
+          <td class="py-2.5 px-4 text-right">{{ row.entries }}</td>
+          <td class="py-2.5 px-4 text-right">{{ row.eq_90kg_bags|floatformat:2 }}</td>
+          <td class="py-2.5 px-4 text-right font-semibold text-farm-700">{{ row.total_kg|floatformat:2|intcomma }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+{% elif tab == 'sales' %}
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="text-xs text-slate-500 uppercase">Delivered</div>
+      <div class="text-xl font-bold tabular-nums mt-1">{{ summary.total_kg_delivered|floatformat:2|intcomma }} kg</div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="text-xs text-slate-500 uppercase">Accepted</div>
+      <div class="text-xl font-bold text-farm-700 tabular-nums mt-1">{{ summary.total_kg_accepted|floatformat:2|intcomma }} kg</div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="text-xs text-slate-500 uppercase">Payments Received</div>
+      <div class="text-xl font-bold text-farm-700 tabular-nums mt-1">KES {{ summary.total_payments_received|floatformat:2|intcomma }}</div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="text-xs text-slate-500 uppercase">Outstanding</div>
+      <div class="text-xl font-bold text-amber-600 tabular-nums mt-1">KES {{ summary.outstanding_payments|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+        <tr><th class="py-3 px-4">Date</th><th class="py-3 px-4">Ref</th><th class="py-3 px-4 text-right">Accepted kg</th><th class="py-3 px-4 text-right">Gross (KES)</th><th class="py-3 px-4 text-right">Paid</th><th class="py-3 px-4 text-right">Balance</th></tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 tabular-nums">
+        {% for d in deliveries %}
+        <tr>
+          <td class="py-2.5 px-4">{{ d.delivery_date|date:"d/m/Y" }}</td>
+          <td class="py-2.5 px-4">{{ d.reference_number|default:"—" }}</td>
+          <td class="py-2.5 px-4 text-right font-medium text-farm-700">{{ d.kg_accepted|floatformat:2|intcomma }}</td>
+          <td class="py-2.5 px-4 text-right font-semibold">{{ d.gross_sales_amount|floatformat:2|intcomma }}</td>
+          <td class="py-2.5 px-4 text-right">{{ d.amount_paid|floatformat:2|intcomma }}</td>
+          <td class="py-2.5 px-4 text-right text-amber-600 font-semibold">{{ d.outstanding_balance|floatformat:2|intcomma }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="py-6 text-center text-slate-400">No deliveries recorded.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+{% elif tab == 'compare' %}
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <form method="get" class="flex flex-wrap items-center gap-3 mb-6 text-sm">
+      <input type="hidden" name="tab" value="compare">
+      <select name="season_a" onchange="this.form.submit()" class="rounded-lg border border-slate-300 px-3 py-2 bg-white">
+        {% for s in all_seasons %}
+        <option value="{{ s.id }}" {% if season_a.id == s.id %}selected{% endif %}>Season A: {{ s.name }}</option>
+        {% endfor %}
+      </select>
+      <span class="text-slate-500 font-medium">against</span>
+      <select name="season_b" onchange="this.form.submit()" class="rounded-lg border border-slate-300 px-3 py-2 bg-white">
+        {% for s in all_seasons %}
+        <option value="{{ s.id }}" {% if season_b.id == s.id %}selected{% endif %}>Season B: {{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+
+    <div class="space-y-6">
+      {% for row in comparison_rows %}
+      <div>
+        <div class="flex items-center justify-between text-sm mb-2">
+          <span class="font-semibold text-slate-900">{{ row.label }}</span>
+          {% if row.diff_pct != None %}
+          <span class="text-xs font-semibold {% if row.diff_pct >= 0 %}text-farm-700{% else %}text-red-600{% endif %}">
+            {% if row.diff_pct >= 0 %}Up{% else %}Down{% endif %} {{ row.diff_pct|floatformat:0 }}%
+          </span>
+          {% endif %}
+        </div>
+        <div class="space-y-2 text-xs tabular-nums">
+          <div class="grid grid-cols-12 items-center gap-3">
+            <div class="col-span-3 sm:col-span-2 text-slate-500 truncate">{{ season_a.name }}</div>
+            <div class="col-span-7 sm:col-span-8 bg-slate-100 rounded-full h-3.5 overflow-hidden">
+              <div class="bg-farm-500 h-3.5 rounded-full" style="width: {{ row.pct_a }}%"></div>
+            </div>
+            <div class="col-span-2 text-right font-medium text-slate-800">{{ row.val_a|floatformat:0|intcomma }}</div>
+          </div>
+          <div class="grid grid-cols-12 items-center gap-3">
+            <div class="col-span-3 sm:col-span-2 text-slate-500 truncate">{{ season_b.name }}</div>
+            <div class="col-span-7 sm:col-span-8 bg-slate-100 rounded-full h-3.5 overflow-hidden">
+              <div class="bg-farm-800 h-3.5 rounded-full" style="width: {{ row.pct_b }}%"></div>
+            </div>
+            <div class="col-span-2 text-right font-semibold text-slate-900">{{ row.val_b|floatformat:0|intcomma }}</div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+{% elif tab == 'whatif' %}
+  <div class="bg-white rounded-xl border border-slate-200 p-6">
+    <div class="flex items-center justify-between mb-2">
+      <label for="whatif-slider" class="text-sm font-medium text-slate-700">Price per kg (KES)</label>
+      <span id="whatif-price-label" class="text-2xl font-bold text-slate-900 tabular-nums">{{ avg_price|floatformat:0 }}</span>
+    </div>
+    <input type="range" id="whatif-slider" min="10" max="100" step="1" value="{{ avg_price|floatformat:0 }}" class="w-full accent-green-700 cursor-pointer">
+    <div class="flex justify-between text-xs text-slate-400 mb-6">
+      <span>10</span>
+      <span>100</span>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-4 mb-6 tabular-nums">
+      <div>
+        <div class="text-xs text-slate-500">Accepted kg</div>
+        <div class="text-xl font-bold text-slate-900">{{ summary.total_kg_accepted|floatformat:0|intcomma }}</div>
+      </div>
+      <div>
+        <div class="text-xs text-slate-500">Total expenses</div>
+        <div class="text-xl font-bold text-slate-900">{{ summary.total_expenses|floatformat:0|intcomma }}</div>
+      </div>
+      <div>
+        <div class="text-xs text-slate-500">Revenue</div>
+        <div id="whatif-revenue" class="text-xl font-bold text-slate-900">0</div>
+      </div>
+      <div>
+        <div class="text-xs text-slate-500">Profit</div>
+        <div id="whatif-profit" class="text-xl font-bold text-farm-700">0</div>
+      </div>
+      <div>
+        <div class="text-xs text-slate-500">Change vs KES {{ avg_price|floatformat:0 }}</div>
+        <div id="whatif-diff" class="text-xl font-bold text-slate-900">0</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="text-xs text-slate-500">Break-even price</div>
+      <div class="text-xl font-bold text-slate-900 tabular-nums">KES {{ breakeven_price|floatformat:2 }} / kg</div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      const slider = document.getElementById('whatif-slider');
+      if (!slider) return;
+      const acceptedKg = {{ summary.total_kg_accepted }};
+      const expenses = {{ summary.total_expenses }};
+      const baseRevenue = acceptedKg * {{ avg_price }};
+
+      function updateWhatIf() {
+        const price = parseFloat(slider.value) || 0;
+        const rev = acceptedKg * price;
+        const profit = rev - expenses;
+        const diff = rev - baseRevenue;
+
+        document.getElementById('whatif-price-label').textContent = price.toFixed(0);
+        document.getElementById('whatif-revenue').textContent = Math.round(rev).toLocaleString('en-KE');
+
+        const profitEl = document.getElementById('whatif-profit');
+        profitEl.textContent = Math.round(profit).toLocaleString('en-KE');
+        profitEl.className = 'text-xl font-bold ' + (profit >= 0 ? 'text-farm-700' : 'text-red-600');
+
+        const diffEl = document.getElementById('whatif-diff');
+        diffEl.textContent = (diff >= 0 ? '+' : '') + Math.round(diff).toLocaleString('en-KE');
+        diffEl.className = 'text-xl font-bold ' + (diff >= 0 ? 'text-farm-700' : 'text-red-600');
+      }
+      slider.addEventListener('input', updateWhatIf);
+      updateWhatIf();
+    })();
+  </script>
+{% endif %}
+{% endblock %}

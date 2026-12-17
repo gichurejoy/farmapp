@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Expenses{% endblock %}
+{% block page_title %}Expenses{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+  <div class="flex flex-wrap gap-3 text-sm">
+    <div class="bg-white border border-slate-200 rounded-lg px-4 py-2">
+      <span class="text-slate-500">Filtered Total:</span>
+      <strong class="text-slate-900 tabular-nums">KES {{ total_amount|floatformat:2|intcomma }}</strong>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-lg px-4 py-2">
+      <span class="text-slate-500">Paid:</span>
+      <strong class="text-farm-700 tabular-nums">KES {{ total_paid|floatformat:2|intcomma }}</strong>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-lg px-4 py-2">
+      <span class="text-slate-500">Unpaid:</span>
+      <strong class="{% if total_unpaid > 0 %}text-amber-600{% else %}text-slate-900{% endif %} tabular-nums">KES {{ total_unpaid|floatformat:2|intcomma }}</strong>
+    </div>
+  </div>
+  <div class="flex gap-2">
+    <a href="{% url 'export_csv' %}" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-sm font-medium px-3.5 py-2 rounded-lg">Export CSV</a>
+    <a href="{% url 'expense_batch_add' %}" class="bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium px-4 py-2 rounded-lg">+ Add Expenses</a>
+  </div>
+</div>
+
+<!-- Filters -->
+<form method="get" class="bg-white rounded-xl border border-slate-200 p-4 mb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-sm">
+  <input type="text" name="q" value="{{ filters.q }}" placeholder="Search item or supplier..." class="rounded-lg border border-slate-300 px-3 py-2">
+  <select name="category" class="rounded-lg border border-slate-300 px-3 py-2 bg-white">
+    <option value="">All Categories</option>
+    {% for c in categories %}
+    <option value="{{ c.id }}" {% if filters.category == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+    {% endfor %}
+  </select>
+  <select name="field" class="rounded-lg border border-slate-300 px-3 py-2 bg-white">
+    <option value="">All Acres / Whole Farm</option>
+    {% for f in fields %}
+    <option value="{{ f.id }}" {% if filters.field == f.id|stringformat:"s" %}selected{% endif %}>{{ f.name }}</option>
+    {% endfor %}
+  </select>
+  <select name="status" class="rounded-lg border border-slate-300 px-3 py-2 bg-white">
+    <option value="">All Payment Status</option>
+    <option value="PAID" {% if filters.status == 'PAID' %}selected{% endif %}>Paid</option>
+    <option value="PARTIAL" {% if filters.status == 'PARTIAL' %}selected{% endif %}>Partially Paid</option>
+    <option value="UNPAID" {% if filters.status == 'UNPAID' %}selected{% endif %}>Unpaid</option>
+  </select>
+  <input type="date" name="date_from" value="{{ filters.date_from }}" class="rounded-lg border border-slate-300 px-3 py-2" title="From date">
+  <div class="flex gap-2">
+    <input type="date" name="date_to" value="{{ filters.date_to }}" class="rounded-lg border border-slate-300 px-3 py-2 flex-1 min-w-0" title="To date">
+    <button type="submit" class="bg-farm-700 text-white px-3.5 py-2 rounded-lg font-medium">Filter</button>
+  </div>
+</form>
+
+<!-- Table -->
+<div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+        <tr>
+          <th class="py-3 px-4">Date</th>
+          <th class="py-3 px-4">Description</th>
+          <th class="py-3 px-4">Category</th>
+          <th class="py-3 px-4">Acre</th>
+          <th class="py-3 px-4 text-right">Qty &amp; Pkg</th>
+          <th class="py-3 px-4 text-right">Total Qty</th>
+          <th class="py-3 px-4 text-right">Unit Price</th>
+          <th class="py-3 px-4 text-right">Total (KES)</th>
+          <th class="py-3 px-4">Status</th>
+          <th class="py-3 px-4 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 tabular-nums">
+        {% for e in expenses %}
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 whitespace-nowrap text-slate-600">{{ e.date|date:"d/m/Y" }}</td>
+          <td class="py-3 px-4">
+            <div class="font-medium text-slate-900">{{ e.description }}</div>
+            {% if e.supplier %}<div class="text-xs text-slate-500">{{ e.supplier }}</div>{% endif %}
+          </td>
+          <td class="py-3 px-4 text-slate-600">{{ e.category.name }}</td>
+          <td class="py-3 px-4 text-slate-600">{{ e.field.name|default:"Whole Farm" }}</td>
+          <td class="py-3 px-4 text-right text-slate-700">{{ e.quantity|floatformat:2 }} {{ e.unit }} {% if e.package_size != 1 %}&times; {{ e.package_size|floatformat:0 }} {{ e.package_unit }}{% endif %}</td>
+          <td class="py-3 px-4 text-right text-slate-700">{{ e.total_quantity|floatformat:2 }} {{ e.package_unit|default:e.unit }}</td>
+          <td class="py-3 px-4 text-right text-slate-700">{{ e.unit_price|floatformat:2|intcomma }}</td>
+          <td class="py-3 px-4 text-right font-semibold text-slate-900">{{ e.total_amount|floatformat:2|intcomma }}</td>
+          <td class="py-3 px-4">
+            <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium {% if e.payment_status == 'PAID' %}bg-farm-100 text-farm-800{% elif e.payment_status == 'PARTIAL' %}bg-amber-100 text-amber-800{% else %}bg-red-100 text-red-800{% endif %}">
+              {{ e.get_payment_status_display }}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-right whitespace-nowrap">
+            <a href="{% url 'expense_edit' e.pk %}" class="text-farm-700 hover:underline mr-2">Edit</a>
+            <form method="post" action="{% url 'expense_delete' e.pk %}" class="inline" onsubmit="return confirm('Delete this expense?');">
+              {% csrf_token %}
+              <button type="submit" class="text-red-600 hover:underline">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="10" class="py-8 text-center text-slate-400">No expenses recorded yet. Click <strong>+ Add Expenses</strong> to enter line items.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

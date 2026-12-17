@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Harvest Tracking{% endblock %}
+{% block page_title %}Harvest Tracking (Per Acre){% endblock %}
+
+{% block content %}
+<!-- Top Summary -->
+<div class="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500 uppercase">Total Harvested</div>
+    <div class="text-2xl font-bold text-farm-700 tabular-nums">{{ summary.total_kg_harvested|floatformat:2|intcomma }} kg</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500 uppercase">Total 90 kg Bags</div>
+    <div class="text-2xl font-bold text-slate-900 tabular-nums">{{ summary.total_90kg_bags|floatformat:2|intcomma }} bags</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500 uppercase">Average Yield / Acre</div>
+    <div class="text-2xl font-bold text-slate-900 tabular-nums">{{ summary.avg_yield_per_acre_kg|floatformat:1|intcomma }} kg</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500 uppercase">Grain on Hand</div>
+    <div class="text-2xl font-bold text-farm-700 tabular-nums">{{ summary.grain_on_hand_kg|floatformat:2|intcomma }} kg</div>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <!-- Quick Harvest Form -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5 h-fit" id="add-harvest">
+    <h2 class="font-semibold text-slate-900 mb-1">Record Acre Harvest</h2>
+    <p class="text-xs text-slate-500 mb-3">Multiple staged entries per acre are supported.</p>
+    <form method="post" class="space-y-3">
+      {% csrf_token %}
+      {% for field in form %}
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<p class="text-xs text-red-600 mt-1">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="w-full bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium py-2.5 rounded-lg">Save Harvest Entry</button>
+    </form>
+  </div>
+
+  <!-- Per-Acre Summary & All Harvest Entries -->
+  <div class="lg:col-span-2 space-y-5">
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 font-semibold text-sm text-slate-900">Production by Acre</div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+            <tr>
+              <th class="py-2.5 px-4">Acre</th>
+              <th class="py-2.5 px-4 text-right">Harvest Entries</th>
+              <th class="py-2.5 px-4 text-right">Bags (90 kg eq)</th>
+              <th class="py-2.5 px-4 text-right">Total KG</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 tabular-nums">
+            {% for r in summary.harvest_by_field %}
+            <tr>
+              <td class="py-2.5 px-4 font-medium text-slate-800">{{ r.field_name }}</td>
+              <td class="py-2.5 px-4 text-right text-slate-600">{{ r.entries }}</td>
+              <td class="py-2.5 px-4 text-right text-slate-700">{{ r.eq_90kg_bags|floatformat:2 }}</td>
+              <td class="py-2.5 px-4 text-right font-semibold text-farm-700">{{ r.total_kg|floatformat:2|intcomma }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <span class="font-semibold text-sm text-slate-900">All Harvest Entries</span>
+        <form method="get" class="flex items-center gap-2 text-xs">
+          <select name="field" onchange="this.form.submit()" class="rounded border border-slate-300 px-2.5 py-1 bg-white">
+            <option value="">All Acres</option>
+            {% for f in fields %}
+            <option value="{{ f.id }}" {% if selected_field == f.id|stringformat:"s" %}selected{% endif %}>{{ f.name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+            <tr>
+              <th class="py-2.5 px-4">Date</th>
+              <th class="py-2.5 px-4">Acre</th>
+              <th class="py-2.5 px-4 text-right">Bags</th>
+              <th class="py-2.5 px-4 text-right">Bag Size</th>
+              <th class="py-2.5 px-4 text-right">Moisture</th>
+              <th class="py-2.5 px-4 text-right">Total KG</th>
+              <th class="py-2.5 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 tabular-nums">
+            {% for h in harvests %}
+            <tr>
+              <td class="py-2.5 px-4 text-slate-600">{{ h.date|date:"d/m/Y" }}</td>
+              <td class="py-2.5 px-4 font-medium text-slate-900">
+                {{ h.field.name }}
+                {% if h.notes %}<div class="text-xs text-slate-500">{{ h.notes }}</div>{% endif %}
+              </td>
+              <td class="py-2.5 px-4 text-right">{{ h.bags_harvested|floatformat:2 }}</td>
+              <td class="py-2.5 px-4 text-right text-slate-600">{{ h.bag_size_kg|floatformat:0 }} kg</td>
+              <td class="py-2.5 px-4 text-right text-slate-600">{% if h.moisture_percent %}{{ h.moisture_percent|floatformat:1 }}%{% else %}—{% endif %}</td>
+              <td class="py-2.5 px-4 text-right font-semibold text-farm-700">{{ h.total_kg|floatformat:2|intcomma }}</td>
+              <td class="py-2.5 px-4 text-right whitespace-nowrap">
+                <a href="{% url 'harvest_edit' h.pk %}" class="text-farm-700 hover:underline mr-2">Edit</a>
+                <form method="post" action="{% url 'harvest_delete' h.pk %}" class="inline" onsubmit="return confirm('Delete harvest entry?');">
+                  {% csrf_token %}
+                  <button type="submit" class="text-red-600 hover:underline">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="py-8 text-center text-slate-400">No harvest entries yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

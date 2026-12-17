@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Farm Activities{% endblock %}
+{% block page_title %}Farm Activities{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <!-- Add Activity Form -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5 h-fit" id="add-activity">
+    <h2 class="font-semibold text-slate-900 mb-3">+ Add activity</h2>
+    <form method="post" enctype="multipart/form-data" class="space-y-3">
+      {% csrf_token %}
+      {% for field in form %}
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<p class="text-xs text-red-600 mt-1">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="w-full bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium py-2.5 rounded-lg">Save Activity</button>
+    </form>
+  </div>
+
+  <!-- Activities List -->
+  <div class="lg:col-span-2 space-y-4">
+    <form method="get" class="bg-white rounded-xl border border-slate-200 p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-sm">
+      <input type="text" name="q" value="{{ filters.q }}" placeholder="Search activity, labour, input..." class="rounded-lg border border-slate-300 px-2.5 py-1.5">
+      <select name="status" class="rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white">
+        <option value="">Status: all</option>
+        {% for val, label in status_choices %}
+        <option value="{{ val }}" {% if filters.status == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <select name="field" class="rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white">
+        <option value="">Acre: all</option>
+        {% for f in fields %}
+        <option value="{{ f.id }}" {% if filters.field == f.id|stringformat:"s" %}selected{% endif %}>{{ f.name }}</option>
+        {% endfor %}
+      </select>
+      <input type="date" name="date_from" value="{{ filters.date_from }}" title="From date" class="rounded-lg border border-slate-300 px-2.5 py-1.5">
+      <div class="flex gap-1.5">
+        <input type="date" name="date_to" value="{{ filters.date_to }}" title="To date" class="rounded-lg border border-slate-300 px-2 py-1.5 flex-1 min-w-0">
+        <button type="submit" class="bg-farm-700 text-white rounded-lg px-3 py-1.5 font-medium">Filter</button>
+      </div>
+    </form>
+
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+            <tr>
+              <th class="py-3 px-3.5">Date</th>
+              <th class="py-3 px-3.5">Activity</th>
+              <th class="py-3 px-3.5">Acre</th>
+              <th class="py-3 px-3.5">Area</th>
+              <th class="py-3 px-3.5">Labour or machinery</th>
+              <th class="py-3 px-3.5 text-right">Cost</th>
+              <th class="py-3 px-3.5">Inputs used</th>
+              <th class="py-3 px-3.5">Status</th>
+              <th class="py-3 px-3.5 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 tabular-nums">
+            {% for a in activities %}
+            <tr class="hover:bg-slate-50">
+              <td class="py-3 px-3.5 whitespace-nowrap text-slate-600">{{ a.date|date:"d/m/Y" }}</td>
+              <td class="py-3 px-3.5 font-medium text-slate-900">{{ a.activity_type }}</td>
+              <td class="py-3 px-3.5 text-slate-700">{{ a.acres_summary }}</td>
+              <td class="py-3 px-3.5 text-slate-700 whitespace-nowrap">
+                {% if a.area_covered_acres %}{{ a.area_covered_acres|floatformat:"-2" }} ac{% else %}—{% endif %}
+              </td>
+              <td class="py-3 px-3.5 text-slate-700">{{ a.labour_or_machinery|default:"—" }}</td>
+              <td class="py-3 px-3.5 text-right text-slate-800">
+                <div>{{ a.effective_cost|floatformat:0|intcomma }}</div>
+                {% if a.per_acre_breakdown|length > 1 %}
+                <div class="text-[11px] text-farm-700">
+                  {% for f, amt in a.per_acre_breakdown %}{{ f.name }}: {{ amt|floatformat:0 }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                </div>
+                {% endif %}
+              </td>
+              <td class="py-3 px-3.5 text-slate-700">{{ a.inputs_used_summary }}</td>
+              <td class="py-3 px-3.5 whitespace-nowrap">
+                <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium {% if a.status == 'COMPLETED' %}bg-farm-100 text-farm-800{% elif a.status == 'IN_PROGRESS' %}bg-amber-100 text-amber-800{% else %}bg-slate-100 text-slate-700{% endif %}">
+                  {{ a.get_status_display }}
+                </span>
+              </td>
+              <td class="py-3 px-3.5 text-right whitespace-nowrap">
+                <a href="{% url 'activity_edit' a.pk %}" class="text-farm-700 hover:underline mr-2">Edit</a>
+                <form method="post" action="{% url 'activity_delete' a.pk %}" class="inline" onsubmit="return confirm('Delete this activity?');">
+                  {% csrf_token %}
+                  <button type="submit" class="text-red-600 hover:underline">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="9" class="py-8 text-center text-slate-400">No farm activities recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

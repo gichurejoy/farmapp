@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Delivery Payments{% endblock %}
+{% block page_title %}EAML Delivery Payments{% endblock %}
+
+{% block content %}
+<div class="mb-4 flex items-center justify-between">
+  <div>
+    <h2 class="font-semibold text-slate-900">Delivery: {{ delivery.delivery_date|date:"d/m/Y" }} ({{ delivery.reference_number|default:"No Ref" }})</h2>
+    <p class="text-xs text-slate-500">Accepted: {{ delivery.kg_accepted|floatformat:2|intcomma }} kg &middot; Gross: KES {{ delivery.gross_sales_amount|floatformat:2|intcomma }}</p>
+  </div>
+  <a href="{% url 'delivery_list' %}" class="text-sm text-farm-700 hover:underline">&larr; Back to Deliveries</a>
+</div>
+
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 tabular-nums">
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500 uppercase">Gross Sales</div>
+    <div class="text-xl font-bold text-slate-900">KES {{ delivery.gross_sales_amount|floatformat:2|intcomma }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500 uppercase">Total Paid</div>
+    <div class="text-xl font-bold text-farm-700">KES {{ delivery.amount_paid|floatformat:2|intcomma }}</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs text-slate-500 uppercase">Outstanding Balance</div>
+    <div class="text-xl font-bold {% if delivery.outstanding_balance > 0 %}text-amber-600{% else %}text-farm-700{% endif %}">KES {{ delivery.outstanding_balance|floatformat:2|intcomma }}</div>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div class="bg-white rounded-xl border border-slate-200 p-5 h-fit">
+    <h3 class="font-semibold text-slate-900 mb-3 text-sm">+ Record Payment Instalment</h3>
+    <form method="post" class="space-y-3">
+      {% csrf_token %}
+      {% for field in form %}
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<p class="text-xs text-red-600 mt-1">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="w-full bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium py-2.5 rounded-lg">Save Payment</button>
+    </form>
+  </div>
+
+  <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-200 font-semibold text-sm text-slate-900">Payment Instalments</div>
+    <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+        <tr>
+          <th class="py-2.5 px-4">Date</th>
+          <th class="py-2.5 px-4">Reference</th>
+          <th class="py-2.5 px-4">Notes</th>
+          <th class="py-2.5 px-4 text-right">Amount (KES)</th>
+          <th class="py-2.5 px-4 text-right">Action</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 tabular-nums">
+        {% for p in payments %}
+        <tr>
+          <td class="py-2.5 px-4 text-slate-600">{{ p.payment_date|date:"d/m/Y" }}</td>
+          <td class="py-2.5 px-4 text-slate-800">{{ p.reference|default:"—" }}</td>
+          <td class="py-2.5 px-4 text-slate-600 text-xs">{{ p.notes|default:"—" }}</td>
+          <td class="py-2.5 px-4 text-right font-semibold text-farm-700">{{ p.amount|floatformat:2|intcomma }}</td>
+          <td class="py-2.5 px-4 text-right">
+            <form method="post" action="{% url 'delivery_payment_delete' delivery.pk p.pk %}" onsubmit="return confirm('Remove this payment?');">
+              {% csrf_token %}
+              <button type="submit" class="text-red-600 hover:underline text-xs">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="py-6 text-center text-slate-400">No payment instalments recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

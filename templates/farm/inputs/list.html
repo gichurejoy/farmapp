@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Inputs Inventory{% endblock %}
+{% block page_title %}Inputs Inventory{% endblock %}
+
+{% block content %}
+<!-- Inputs Register Summary -->
+<div class="bg-white rounded-xl border border-slate-200 overflow-hidden mb-6">
+  <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+    <h2 class="font-semibold text-slate-900">Inputs Stock Register</h2>
+    <span class="text-xs text-slate-500">Auto-updated from Expenses &amp; Usage</span>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+        <tr>
+          <th class="py-3 px-4">Input</th>
+          <th class="py-3 px-4">Category</th>
+          <th class="py-3 px-4 text-right">Purchased</th>
+          <th class="py-3 px-4 text-right">Used</th>
+          <th class="py-3 px-4 text-right">Remaining</th>
+          <th class="py-3 px-4">Status</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 tabular-nums">
+        {% for item in items %}
+        <tr>
+          <td class="py-3 px-4 font-medium text-slate-900">{{ item.name }}</td>
+          <td class="py-3 px-4 text-slate-600">{{ item.category.name|default:"—" }}</td>
+          <td class="py-3 px-4 text-right text-slate-700">{{ item.total_purchased|floatformat:2|intcomma }} {{ item.unit }}</td>
+          <td class="py-3 px-4 text-right text-slate-700">{{ item.total_used|floatformat:2|intcomma }} {{ item.unit }}</td>
+          <td class="py-3 px-4 text-right font-semibold {% if item.remaining_stock <= 0 %}text-red-600{% else %}text-farm-700{% endif %}">
+            {{ item.remaining_stock|floatformat:2|intcomma }} {{ item.unit }}
+          </td>
+          <td class="py-3 px-4">
+            {% if item.is_low_stock %}
+            <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">Low Stock</span>
+            {% elif item.remaining_stock > 0 %}
+            <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-farm-100 text-farm-800">In Stock</span>
+            {% else %}
+            <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">Empty</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6" class="py-8 text-center text-slate-400">No inputs yet. Add an input below or log an input expense.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Quick Forms -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6" id="add-purchase">
+  <!-- Create Input Item -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h3 class="font-semibold text-slate-900 mb-3 text-sm">1. Define New Input</h3>
+    <form method="post" class="space-y-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_item">
+      {% for field in item_form %}
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<p class="text-xs text-red-600 mt-1">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium py-2 rounded-lg">Add Input Item</button>
+    </form>
+  </div>
+
+  <!-- Record Purchase -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h3 class="font-semibold text-slate-900 mb-3 text-sm">2. Record Input Purchase</h3>
+    <form method="post" class="space-y-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_purchase">
+      {% for field in purchase_form %}
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<p class="text-xs text-red-600 mt-1">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="w-full bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium py-2 rounded-lg">Record Purchase</button>
+    </form>
+  </div>
+
+  <!-- Record Usage -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h3 class="font-semibold text-slate-900 mb-3 text-sm">3. Record Input Usage</h3>
+    <form method="post" class="space-y-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_usage">
+      {% for field in usage_form %}
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<p class="text-xs text-red-600 mt-1">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="w-full bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium py-2 rounded-lg">Record Usage</button>
+    </form>
+  </div>
+</div>
+
+<!-- Purchase & Usage Logs -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+  <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-200 font-semibold text-sm text-slate-900">Purchase History</div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left">
+        <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+          <tr>
+            <th class="py-2.5 px-3">Date</th>
+            <th class="py-2.5 px-3">Input</th>
+            <th class="py-2.5 px-3 text-right">Total Qty</th>
+            <th class="py-2.5 px-3 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 tabular-nums">
+          {% for p in purchases %}
+          <tr>
+            <td class="py-2.5 px-3 text-slate-600">{{ p.purchase_date|date:"d/m/Y" }}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-800">
+              {{ p.input_item.name }}
+              {% if p.expense %}<span class="text-[10px] text-farm-700">(from Expense)</span>{% endif %}
+            </td>
+            <td class="py-2.5 px-3 text-right font-semibold text-farm-700">+{{ p.total_quantity|floatformat:2 }} {{ p.input_item.unit }}</td>
+            <td class="py-2.5 px-3 text-right">
+              {% if not p.expense %}
+              <form method="post" action="{% url 'input_purchase_delete' p.pk %}" onsubmit="return confirm('Delete purchase?');">
+                {% csrf_token %}
+                <button type="submit" class="text-red-600 hover:underline">Delete</button>
+              </form>
+              {% else %}
+              <a href="{% url 'expense_edit' p.expense.pk %}" class="text-slate-500 hover:underline">Edit Expense</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="py-6 text-center text-slate-400">No purchases recorded.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-200 font-semibold text-sm text-slate-900">Usage Log</div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left">
+        <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+          <tr>
+            <th class="py-2.5 px-3">Date</th>
+            <th class="py-2.5 px-3">Input</th>
+            <th class="py-2.5 px-3">Acre</th>
+            <th class="py-2.5 px-3 text-right">Used</th>
+            <th class="py-2.5 px-3 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 tabular-nums">
+          {% for u in usages %}
+          <tr>
+            <td class="py-2.5 px-3 text-slate-600">{{ u.date_used|date:"d/m/Y" }}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-800">{{ u.input_item.name }}</td>
+            <td class="py-2.5 px-3 text-slate-600">{{ u.field.name|default:"Whole Farm" }}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-amber-700">-{{ u.quantity_used|floatformat:2 }} {{ u.input_item.unit }}</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+              {% if not is_viewer %}
+              <a href="{% url 'input_usage_edit' u.pk %}" class="text-farm-700 hover:underline mr-2">Edit</a>
+              <form method="post" action="{% url 'input_usage_delete' u.pk %}" class="inline" onsubmit="return confirm('Delete usage?');">
+                {% csrf_token %}
+                <button type="submit" class="text-red-600 hover:underline">Delete</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="py-6 text-center text-slate-400">No usage recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

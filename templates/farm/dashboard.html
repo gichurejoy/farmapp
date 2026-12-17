@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Quick Actions -->
+<div class="flex flex-wrap gap-2.5 mb-6">
+  <a href="{% url 'expense_batch_add' %}" class="inline-flex items-center gap-1.5 bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm transition">+ Add Expense</a>
+  <a href="{% url 'inputs_list' %}#add-purchase" class="inline-flex items-center gap-1.5 bg-white hover:bg-farm-50 text-farm-800 border border-farm-300 text-sm font-medium px-4 py-2 rounded-lg transition">+ Add Input</a>
+  <a href="{% url 'activity_list' %}#add-activity" class="inline-flex items-center gap-1.5 bg-white hover:bg-farm-50 text-farm-800 border border-farm-300 text-sm font-medium px-4 py-2 rounded-lg transition">+ Add Activity</a>
+  <a href="{% url 'harvest_list' %}#add-harvest" class="inline-flex items-center gap-1.5 bg-white hover:bg-farm-50 text-farm-800 border border-farm-300 text-sm font-medium px-4 py-2 rounded-lg transition">+ Record Harvest</a>
+  <a href="{% url 'delivery_add' %}" class="inline-flex items-center gap-1.5 bg-white hover:bg-farm-50 text-farm-800 border border-farm-300 text-sm font-medium px-4 py-2 rounded-lg transition">+ Record Delivery</a>
+</div>
+
+<!-- Alerts if any -->
+{% if summary.low_stock_items or summary.planned_activities_count %}
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
+  {% if summary.low_stock_items %}
+  <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-sm text-amber-900">
+    <div class="font-semibold mb-1">Low Stock Alert</div>
+    <ul class="list-disc list-inside text-xs space-y-0.5">
+      {% for item in summary.low_stock_items %}
+      <li>{{ item.name }}: {{ item.remaining_stock }} {{ item.unit }} remaining</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% if summary.planned_activities_count %}
+  <div class="bg-farm-50 border border-farm-200 rounded-xl p-3.5 text-sm text-farm-900 flex items-center justify-between">
+    <div>
+      <div class="font-semibold">Pending Farm Activities</div>
+      <div class="text-xs text-farm-700">{{ summary.planned_activities_count }} planned or in-progress activity record(s).</div>
+    </div>
+    <a href="{% url 'activity_list' %}" class="text-xs font-medium text-farm-700 underline">View</a>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- Farm & Season Overview (3 cards) -->
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Farm Size</div>
+    <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">{{ summary.farm_size|floatformat:2 }} acres</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Cultivated Area</div>
+    <div class="mt-1 text-2xl font-bold text-farm-700 tabular-nums">{{ summary.cultivated_area|floatformat:2 }} acres</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Active Season</div>
+    <div class="mt-1 text-xl font-bold text-slate-900">{{ summary.season_name }}</div>
+  </div>
+</div>
+
+<!-- Core Financial & Production KPIs (9 cards -> 12 total) -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Total Expenses to Date</div>
+    <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">KES {{ summary.total_expenses|floatformat:2|intcomma }}</div>
+    <div class="mt-1 text-xs text-slate-500">Unpaid: KES {{ summary.expenses_unpaid|floatformat:2|intcomma }} &middot; KES {{ summary.cost_per_acre|floatformat:0|intcomma }}/acre</div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Total Inputs Purchased</div>
+    <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">{{ summary.total_inputs_purchased_qty|floatformat:2|intcomma }} units</div>
+    <div class="mt-1 text-xs text-slate-500">Input spend: KES {{ summary.total_inputs_cost|floatformat:2|intcomma }}</div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Total Quantity Harvested</div>
+    <div class="mt-1 text-2xl font-bold text-farm-700 tabular-nums">{{ summary.total_kg_harvested|floatformat:2|intcomma }} kg</div>
+    <div class="mt-1 text-xs text-slate-500">Avg yield: {{ summary.avg_yield_per_acre_kg|floatformat:1|intcomma }} kg/acre</div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Total 90 kg Bags Harvested</div>
+    <div class="mt-1 text-2xl font-bold text-farm-700 tabular-nums">{{ summary.total_90kg_bags|floatformat:2|intcomma }} bags</div>
+    <div class="mt-1 text-xs text-slate-500">Across {{ summary.cultivated_area|floatformat:0 }} cultivated acres</div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Delivered to EAML</div>
+    <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">{{ summary.total_kg_delivered|floatformat:2|intcomma }} kg</div>
+    <div class="mt-1 text-xs text-slate-500">Rejected: {{ summary.total_kg_rejected|floatformat:2|intcomma }} kg &middot; Grain on hand: <strong>{{ summary.grain_on_hand_kg|floatformat:0|intcomma }} kg</strong></div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Total Accepted Quantity</div>
+    <div class="mt-1 text-2xl font-bold text-farm-700 tabular-nums">{{ summary.total_kg_accepted|floatformat:2|intcomma }} kg</div>
+    <div class="mt-1 text-xs text-slate-500">Accepted by EAML</div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Total Revenue</div>
+    <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">KES {{ summary.total_revenue|floatformat:2|intcomma }}</div>
+    <div class="mt-1 text-xs text-slate-500">Received: KES {{ summary.total_payments_received|floatformat:2|intcomma }}</div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Outstanding Payments (EAML)</div>
+    <div class="mt-1 text-2xl font-bold {% if summary.outstanding_payments > 0 %}text-amber-600{% else %}text-slate-900{% endif %} tabular-nums">KES {{ summary.outstanding_payments|floatformat:2|intcomma }}</div>
+    <div class="mt-1 text-xs text-slate-500">Balance owed by buyer</div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Actual &amp; Estimated Profit</div>
+    <div class="mt-1 text-2xl font-bold {% if summary.actual_profit >= 0 %}text-farm-700{% else %}text-red-600{% endif %} tabular-nums">KES {{ summary.actual_profit|floatformat:2|intcomma }}</div>
+    <div class="mt-1 text-xs text-slate-500">Estimated profit: KES {{ summary.estimated_profit|floatformat:2|intcomma }}</div>
+  </div>
+</div>
+
+<!-- Harvest per Acre Chart & Breakdown -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="font-semibold text-slate-900">Harvest by Acre (kg)</h2>
+      <a href="{% url 'harvest_list' %}" class="text-xs font-medium text-farm-700 hover:underline">Manage harvests &rarr;</a>
+    </div>
+    <div class="h-64">
+      <canvas id="harvestChart"></canvas>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h2 class="font-semibold text-slate-900 mb-4">Per-Acre Harvest Summary</h2>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="text-xs text-slate-500 uppercase border-b border-slate-200">
+          <tr>
+            <th class="py-2 pr-3">Acre / Field</th>
+            <th class="py-2 px-3 text-right">Entries</th>
+            <th class="py-2 px-3 text-right">90 kg Bags</th>
+            <th class="py-2 pl-3 text-right">Total KG</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 tabular-nums">
+          {% for row in summary.harvest_by_field %}
+          <tr>
+            <td class="py-2 pr-3 font-medium text-slate-800">{{ row.field_name }}</td>
+            <td class="py-2 px-3 text-right text-slate-600">{{ row.entries }}</td>
+            <td class="py-2 px-3 text-right text-slate-700">{{ row.eq_90kg_bags|floatformat:2 }}</td>
+            <td class="py-2 pl-3 text-right font-semibold text-farm-700">{{ row.total_kg|floatformat:2|intcomma }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="py-4 text-center text-slate-400">No acres configured yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const ctx = document.getElementById('harvestChart');
+  if (ctx) {
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: [{% for r in summary.harvest_by_field %}'{{ r.field_name|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}],
+        datasets: [{
+          label: 'Total KG Harvested',
+          data: [{% for r in summary.harvest_by_field %}{{ r.total_kg }}{% if not forloop.last %}, {% endif %}{% endfor %}],
+          backgroundColor: '#16a34a',
+          borderRadius: 6,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  }
+</script>
+{% endblock %}

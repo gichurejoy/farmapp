@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_edit %}Edit{% else %}Record{% endif %} EAML Delivery{% endblock %}
+{% block page_title %}{% if is_edit %}Edit{% else %}Record{% endif %} EAML Delivery{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl bg-white rounded-xl border border-slate-200 p-6">
+  <form method="post" class="space-y-6">
+    {% csrf_token %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {% for field in form %}
+      <div class="{% if field.name == 'notes' or field.name == 'rejection_reason' %}sm:col-span-2{% endif %}">
+        <label class="block text-xs font-medium text-slate-600 mb-1">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<p class="text-xs text-red-600 mt-1">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Live Auto-Calculated Fields -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-farm-50 border border-farm-200 rounded-xl p-4">
+      <div>
+        <label class="block text-xs font-medium text-farm-800 mb-1">Rejected KG (Auto)</label>
+        <input type="text" id="calc-rejected" readonly value="0.00 kg" class="w-full rounded-lg border border-farm-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 tabular-nums">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-farm-800 mb-1">Gross Sales Amount (Auto)</label>
+        <input type="text" id="calc-gross" readonly value="KES 0.00" class="w-full rounded-lg border border-farm-300 bg-white px-3 py-2 text-sm font-bold text-farm-800 tabular-nums">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-farm-800 mb-1">Outstanding Balance (Auto)</label>
+        <input type="text" id="calc-balance" readonly value="KES 0.00" class="w-full rounded-lg border border-farm-300 bg-white px-3 py-2 text-sm font-bold text-amber-700 tabular-nums">
+      </div>
+    </div>
+
+    <!-- Multi-Batch Harvest Allocation -->
+    <div class="border-t border-slate-200 pt-5">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 class="font-semibold text-sm text-slate-900">Harvest Batches / Acres in This Delivery</h3>
+          <p class="text-xs text-slate-500">Link one or multiple acre harvest batches if this truckload combined multiple acres.</p>
+        </div>
+        <button type="button" onclick="addBatchRow()" class="text-xs bg-white border border-slate-300 hover:bg-slate-50 px-3 py-1.5 rounded-lg font-medium">+ Add Acre Batch</button>
+      </div>
+
+      <div id="batch-rows" class="space-y-2">
+        {% for b in existing_batches %}
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center batch-row">
+          <div class="sm:col-span-6">
+            <select name="batch_harvest" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="">-- Select Harvest Batch --</option>
+              {% for h in harvests %}
+              <option value="{{ h.id }}" {% if b.harvest_id == h.id %}selected{% endif %}>{{ h.date|date:"d/m/Y" }} - {{ h.field.name }} ({{ h.total_kg }} kg)</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <input type="number" name="batch_bags" value="{{ b.bags_allocated }}" step="0.01" min="0" placeholder="Bags" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+          </div>
+          <div class="sm:col-span-3">
+            <input type="number" name="batch_kg" value="{{ b.kg_allocated }}" step="0.01" min="0" placeholder="KG" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+          </div>
+          <div class="sm:col-span-1 text-right">
+            <button type="button" onclick="this.closest('.batch-row').remove()" class="text-red-500 hover:text-red-700 font-bold">&times;</button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-3 pt-2">
+      <a href="{% url 'delivery_list' %}" class="text-sm text-slate-600 hover:underline py-2">Cancel</a>
+      <button type="submit" class="bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium px-5 py-2.5 rounded-lg">Save Delivery</button>
+    </div>
+  </form>
+</div>
+
+<script>
+  function addBatchRow() {
+    const html = `
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center batch-row">
+        <div class="sm:col-span-6">
+          <select name="batch_harvest" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+            <option value="">-- Select Harvest Batch --</option>
+            {% for h in harvests %}
+            <option value="{{ h.id }}">{{ h.date|date:"d/m/Y" }} - {{ h.field.name }} ({{ h.total_kg }} kg)</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <input type="number" name="batch_bags" value="0" step="0.01" min="0" placeholder="Bags" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        </div>
+        <div class="sm:col-span-3">
+          <input type="number" name="batch_kg" value="0" step="0.01" min="0" placeholder="KG" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        </div>
+        <div class="sm:col-span-1 text-right">
+          <button type="button" onclick="this.closest('.batch-row').remove()" class="text-red-500 hover:text-red-700 font-bold">&times;</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('batch-rows').insertAdjacentHTML('beforeend', html);
+  }
+
+  function recalcDelivery() {
+    const delivered = parseFloat(document.getElementById('id_total_kg_delivered')?.value) || 0;
+    const accepted = parseFloat(document.getElementById('id_kg_accepted')?.value) || 0;
+    const price = parseFloat(document.getElementById('id_price_per_kg')?.value) || 0;
+    const paid = parseFloat(document.getElementById('id_amount_paid')?.value) || 0;
+    const rejected = Math.max(0, delivered - accepted);
+    const gross = accepted * price;
+    const balance = gross - paid;
+    document.getElementById('calc-rejected').value = rejected.toFixed(2) + ' kg';
+    document.getElementById('calc-gross').value = 'KES ' + gross.toLocaleString('en-KE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    document.getElementById('calc-balance').value = 'KES ' + balance.toLocaleString('en-KE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  }
+
+  ['id_total_kg_delivered', 'id_kg_accepted', 'id_price_per_kg', 'id_amount_paid'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', recalcDelivery);
+      el.addEventListener('change', recalcDelivery);
+    }
+  });
+  recalcDelivery();
+  {% if not existing_batches %}addBatchRow();{% endif %}
+</script>
+{% endblock %}

@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}Add Expenses{% endblock %}
+{% block page_title %}Add Expenses (Quick Grid){% endblock %}
+
+{% block content %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <p class="text-sm text-slate-600">Enter one or multiple expense lines like Excel. Green cells calculate automatically. Input categories auto-sync to your Inputs Inventory.</p>
+  <a href="{% url 'expense_list' %}" class="text-sm text-farm-700 hover:underline">&larr; Back to Expenses</a>
+</div>
+
+<form method="post" class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+  {% csrf_token %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-xs text-left" id="expense-grid">
+      <thead class="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
+        <tr>
+          <th class="p-2.5">Date</th>
+          <th class="p-2.5 min-w-[160px]">Item / Description</th>
+          <th class="p-2.5 min-w-[130px]">Category</th>
+          <th class="p-2.5 min-w-[110px]">Acre</th>
+          <th class="p-2.5 w-20">Qty</th>
+          <th class="p-2.5 w-24">Unit</th>
+          <th class="p-2.5 w-20">Pkg Size</th>
+          <th class="p-2.5 w-20">Pkg Unit</th>
+          <th class="p-2.5 w-24 bg-farm-50 text-farm-800 text-right">Total Qty</th>
+          <th class="p-2.5 w-28">Unit Price</th>
+          <th class="p-2.5 w-28 bg-farm-50 text-farm-800 text-right">Total (KES)</th>
+          <th class="p-2.5 min-w-[110px]">Supplier</th>
+          <th class="p-2.5 w-24">Paid Now</th>
+          <th class="p-2.5 w-24 bg-farm-50 text-farm-800">Status</th>
+          <th class="p-2.5 text-center">To Stock</th>
+          <th class="p-2.5 min-w-[120px]">Stock Item</th>
+          <th class="p-2.5 w-10"></th>
+        </tr>
+      </thead>
+      <tbody id="grid-body" class="divide-y divide-slate-100">
+      </tbody>
+    </table>
+  </div>
+
+  <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+    <button type="button" onclick="addRow()" class="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-sm font-medium px-3.5 py-2 rounded-lg">
+      + Add Row
+    </button>
+    <div class="flex items-center gap-4">
+      <div class="text-sm text-slate-700">
+        Batch Total: <strong id="grand-total" class="text-lg text-farm-700 tabular-nums">KES 0.00</strong>
+      </div>
+      <button type="submit" class="bg-farm-700 hover:bg-farm-800 text-white text-sm font-medium px-5 py-2.5 rounded-lg shadow-sm">
+        Save All Rows
+      </button>
+    </div>
+  </div>
+</form>
+
+<script>
+  const INPUT_CATEGORIES = new Set([{% for c in categories %}{% if c.is_input_category %}'{{ c.id }}',{% endif %}{% endfor %}]);
+  let rowIndex = 0;
+
+  function rowTemplate(idx) {
+    return `
+      <tr class="expense-row">
+        <td class="p-2"><input type="date" name="date" value="{{ today }}" class="w-32 rounded border border-slate-300 px-2 py-1.5"></td>
+        <td class="p-2"><input type="text" name="description" placeholder="e.g. DAN fertiliser" class="w-full rounded border border-slate-300 px-2 py-1.5"></td>
+        <td class="p-2">
+          <select name="category" onchange="onCategoryChange(this, ${idx})" class="w-full rounded border border-slate-300 px-2 py-1.5 bg-white">
+            {% for c in categories %}
+            <option value="{{ c.id }}">{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </td>
+        <td class="p-2">
+          <select name="field" class="w-full rounded border border-slate-300 px-2 py-1.5 bg-white">
+            <option value="">Whole Farm</option>
+            {% for f in fields %}
+            <option value="{{ f.id }}">{{ f.name }}</option>
+            {% endfor %}
+          </select>
+        </td>
+        <td class="p-2"><input type="number" name="quantity" value="1" step="0.01" min="0.01" oninput="recalcRow(this)" class="qty-input w-20 rounded border border-slate-300 px-2 py-1.5 text-right"></td>
+        <td class="p-2">
+          <select name="unit" class="w-full rounded border border-slate-300 px-2 py-1.5 bg-white">
+            {% for val, label in unit_choices %}
+            <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </td>
+        <td class="p-2"><input type="number" name="package_size" value="1" step="0.01" min="0.01" oninput="recalcRow(this)" class="pkg-input w-20 rounded border border-slate-300 px-2 py-1.5 text-right"></td>
+        <td class="p-2"><input type="text" name="package_unit" value="kg" class="w-16 rounded border border-slate-300 px-2 py-1.5"></td>
+        <td class="p-2 bg-farm-50 text-right font-medium text-farm-800 tabular-nums total-qty-cell">1.00</td>
+        <td class="p-2"><input type="number" name="unit_price" value="0" step="0.01" min="0" oninput="recalcRow(this)" class="price-input w-24 rounded border border-slate-300 px-2 py-1.5 text-right"></td>
+        <td class="p-2 bg-farm-50 text-right font-semibold text-farm-900 tabular-nums total-cost-cell">0.00</td>
+        <td class="p-2"><input type="text" name="supplier" placeholder="Optional" class="w-full rounded border border-slate-300 px-2 py-1.5"></td>
+        <td class="p-2"><input type="number" name="amount_paid" value="0" step="0.01" min="0" oninput="recalcRow(this)" class="paid-input w-24 rounded border border-slate-300 px-2 py-1.5 text-right"></td>
+        <td class="p-2 bg-farm-50 text-xs font-medium text-slate-700 status-cell whitespace-nowrap">Unpaid</td>
+        <td class="p-2 text-center">
+          <input type="checkbox" name="add_to_inventory_row" value="${idx}" class="inv-check h-4 w-4 text-farm-600 rounded border-slate-300">
+        </td>
+        <td class="p-2">
+          <select name="stock_item" class="w-full rounded border border-slate-300 px-2 py-1.5 bg-white">
+            <option value="">Auto (by item name)</option>
+            {% for s in stock_items %}
+            <option value="{{ s.id }}">{{ s.name }} ({{ s.remaining_stock|floatformat:0 }} {{ s.unit }})</option>
+            {% endfor %}
+          </select>
+        </td>
+        <td class="p-2 text-center">
+          <button type="button" onclick="removeRow(this)" class="text-slate-400 hover:text-red-600 font-bold">&times;</button>
+        </td>
+      </tr>
+    `;
+  }
+
+  function addRow() {
+    const tbody = document.getElementById('grid-body');
+    tbody.insertAdjacentHTML('beforeend', rowTemplate(rowIndex));
+    const lastRow = tbody.lastElementChild;
+    const catSelect = lastRow.querySelector('select[name="category"]');
+    onCategoryChange(catSelect, rowIndex);
+    rowIndex++;
+  }
+
+  function onCategoryChange(selectEl, idx) {
+    const row = selectEl.closest('tr');
+    const check = row.querySelector('.inv-check');
+    check.checked = INPUT_CATEGORIES.has(selectEl.value);
+  }
+
+  function recalcRow(el) {
+    const row = el.closest('tr');
+    const qty = parseFloat(row.querySelector('.qty-input').value) || 0;
+    const pkg = parseFloat(row.querySelector('.pkg-input').value) || 1;
+    const price = parseFloat(row.querySelector('.price-input').value) || 0;
+    const paid = parseFloat(row.querySelector('.paid-input').value) || 0;
+    const totalCost = qty * price;
+    row.querySelector('.total-qty-cell').textContent = (qty * pkg).toFixed(2);
+    row.querySelector('.total-cost-cell').textContent = totalCost.toLocaleString('en-KE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+    const statusCell = row.querySelector('.status-cell');
+    if (totalCost > 0 && paid >= totalCost) {
+      statusCell.textContent = 'Paid';
+      statusCell.className = 'p-2 bg-farm-50 text-xs font-semibold text-farm-800 status-cell whitespace-nowrap';
+    } else if (paid > 0) {
+      statusCell.textContent = 'Partially Paid';
+      statusCell.className = 'p-2 bg-amber-50 text-xs font-semibold text-amber-800 status-cell whitespace-nowrap';
+    } else {
+      statusCell.textContent = 'Unpaid';
+      statusCell.className = 'p-2 bg-red-50 text-xs font-semibold text-red-700 status-cell whitespace-nowrap';
+    }
+    recalcGrandTotal();
+  }
+
+  function recalcGrandTotal() {
+    let total = 0;
+    document.querySelectorAll('.expense-row').forEach(row => {
+      const qty = parseFloat(row.querySelector('.qty-input').value) || 0;
+      const price = parseFloat(row.querySelector('.price-input').value) || 0;
+      total += qty * price;
+    });
+    document.getElementById('grand-total').textContent = 'KES ' + total.toLocaleString('en-KE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  }
+
+  function removeRow(btn) {
+    const rows = document.querySelectorAll('.expense-row');
+    if (rows.length > 1) {
+      btn.closest('tr').remove();
+      recalcGrandTotal();
+    }
+  }
+
+  // Start with 3 empty rows
+  addRow(); addRow(); addRow();
+</script>
+{% endblock %}
